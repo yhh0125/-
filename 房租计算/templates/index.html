@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>房租水电气账单计算</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f4f4f9;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            font-size: 36px;
+            margin-top: 30px;
+        }
+
+        .container {
+            display: flex;
+            flex: 1;
+            height: 100%;
+            padding: 20px;
+            gap: 120px;
+            box-sizing: border-box;
+            padding-left: 120px;
+            padding-right: 120px;
+        }
+
+        .input-section,
+        .output-section {
+            width: 50%;
+            padding: 20px;
+            box-sizing: border-box;
+            overflow-y: auto;
+            background-color: #ffffff;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            border-radius: 8px;
+        }
+
+        .input-section {
+            background-color: #ffffff;
+            font-size: 1.5em;
+            /* 将字体调大50% */
+        }
+
+        .output-section {
+            background-color: #ffffff;
+            font-size: 2em;
+            /* 将字体调大100%（相对于原始大小） */
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+
+        input[type="number"],
+        input[type="text"],
+        input[type="date"],
+        select {
+            width: 100%;
+            padding: 8px;
+            margin-bottom: 12px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+
+        button {
+            display: block;
+            width: 100%;
+            padding: 10px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            font-size: 16px;
+        }
+
+        button:hover {
+            background-color: #45a049;
+        }
+
+        h2 {
+            text-align: center;
+            margin-top: 10px;
+            margin-bottom: 5px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            border-radius: 8px;
+            overflow: hidden;
+            background-color: #fff;
+        }
+
+        table,
+        th,
+        td {
+            border: 1px solid #ddd;
+        }
+
+        th {
+            background-color: #4CAF50;
+            color: white;
+            padding: 10px;
+            text-align: left;
+        }
+
+        td {
+            padding: 10px;
+            text-align: left;
+        }
+
+        tr:nth-child(even) {
+            background-color: #f2f2f2;
+        }
+
+        td[colspan="5"] {
+            text-align: center;
+            font-weight: bold;
+        }
+
+        .error {
+            color: red;
+            text-align: center;
+            margin-top: 20px;
+        }
+    </style>
+    <script>
+        // 页面加载时设置默认日期
+        window.onload = function () {
+            var lastDate = '{{ last_date }}';  // 从后端获取日期
+            var today = new Date();
+            var dd = String(today.getDate()).padStart(2, '0');
+            var mm = String(today.getMonth() + 1).padStart(2, '0');
+            var yyyy = today.getFullYear();
+            var todayStr = yyyy + '-' + mm + '-' + dd;
+
+            // 优先使用后端传来的日期，如果没有则使用今天的日期
+            var defaultDate = lastDate && lastDate !== 'None' ? lastDate : todayStr;
+            document.getElementById('selected_date').value = defaultDate;
+        }
+    </script>
+</head>
+
+<body>
+
+    <h1>房租水电气账单计算</h1>
+
+    <div class="container">
+        <!-- 输入部分（左侧） -->
+        <div class="input-section">
+            <form method="POST" action="/calculate">
+                <label for="selected_date">日期:</label>
+                <input type="date" id="selected_date" name="selected_date" required><br>
+
+                <label for="building">楼栋:</label>
+                <select id="building" name="building" required>
+                    {% for b in buildings %}
+                    <option value="{{ b }}" {% if building is defined and building==b %}selected{% endif %}>{{ b }}
+                    </option>
+                    {% endfor %}
+                </select><br>
+                <label for="room">房间号:</label>
+                <input type="text" id="room" name="room" required><br>
+
+                <label for="current_water">当月水表数:</label>
+                <input type="number" id="current_water" name="current_water" required><br>
+
+                <label for="current_electric">当月电表数:</label>
+                <input type="number" id="current_electric" name="current_electric" required><br>
+
+                <label for="current_gas">当月气表数:</label>
+                <input type="number" id="current_gas" name="current_gas" required><br>
+
+                <button type="submit">计算费用</button>
+            </form>
+        </div>
+
+        <!-- 输出部分（右侧） -->
+        <div class="output-section">
+            <h2>房租收据</h2>
+            <div style="display: flex; justify-content: center; font-weight: bold; margin-bottom: 5px;">
+                <div>楼栋：{{ building }}</div>
+                <div style="margin-left: 40px;">房间：{% if room is defined %}{{ room }}{% else %}--{% endif %}</div>
+                <div style="margin-left: 40px;">日期：{{ date }}</div>
+            </div>
+            <table>
+                <tr>
+                    <th>{% if room is defined %}{{ room }}{% else %}房间号{% endif %}</th>
+                    <th>上月</th>
+                    <th>本月</th>
+                    <th>实用</th>
+                    <th>单价</th>
+                    <th>金额</th>
+                </tr>
+                <tr>
+                    <td>水费</td>
+                    <td>{% if last_water is defined %}{{ last_water|int }}{% else %}--{% endif %}</td>
+                    <td>{% if current_water is defined %}{{ current_water|int }}{% else %}--{% endif %}</td>
+                    <td>{% if water_usage is defined %}{{ water_usage|int }}{% else %}--{% endif %}</td>
+                    <td>{% if water_price is defined %}{{ water_price|smart_float }}{% else %}5{% endif %}</td>
+                    <td>{% if water_fee is defined %}{{ water_fee|smart_float }}{% else %}--{% endif %}</td>
+                </tr>
+                <tr>
+                    <td>电费</td>
+                    <td>{% if last_electric is defined %}{{ last_electric|int }}{% else %}--{% endif %}</td>
+                    <td>{% if current_electric is defined %}{{ current_electric|int }}{% else %}--{% endif %}</td>
+                    <td>{% if electric_usage is defined %}{{ electric_usage|int }}{% else %}--{% endif %}</td>
+                    <td>{% if electric_price is defined %}{{ electric_price|smart_float }}{% else %}0.7{% endif %}</td>
+                    <td>{% if electric_fee is defined %}{{ electric_fee|smart_float }}{% else %}--{% endif %}</td>
+                </tr>
+                <tr>
+                    <td>气费</td>
+                    <td>{% if last_gas is defined %}{{ last_gas|int }}{% else %}--{% endif %}</td>
+                    <td>{% if current_gas is defined %}{{ current_gas|int }}{% else %}--{% endif %}</td>
+                    <td>{% if gas_usage is defined %}{{ gas_usage|int }}{% else %}--{% endif %}</td>
+                    <td>3.5</td>
+                    <td>{% if gas_fee is defined %}{{ gas_fee|smart_float }}{% else %}--{% endif %}</td>
+                </tr>
+                <tr>
+                    <td>房租</td>
+                    <td colspan="5">{% if rent is defined %}{{ rent|smart_float }}{% else %}--{% endif %}</td>
+                </tr>
+                <tr>
+                    <td>管理费</td>
+                    <td colspan="5">{% if management_fee is defined %}{{ management_fee|smart_float }}{% else %}--{%
+                        endif %}</td>
+                </tr>
+                <tr>
+                    <td>网费</td>
+                    <td colspan="5">{% if internet_fee is defined %}{{ internet_fee|smart_float }}{% else %}--{% endif
+                        %}</td>
+                </tr>
+                <tr>
+                    <td>合计</td>
+                    <td colspan="5">{% if total_price is defined %}{{ total_price|smart_float }}{% else %}--{% endif %}
+                    </td>
+                </tr>
+            </table>
+
+            {% if error %}
+            <p class="error">{{ error }}</p>
+            {% endif %}
+        </div>
+    </div>
+
+</body>
+
+</html>
